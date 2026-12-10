@@ -21,6 +21,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
+      # The release wasm build (ThinLTO, then wasm-opt -Oz) needs more memory than the runner has;
+      # without swap the runner is starved and drops off. Make room and add swap first.
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /swapfile2 && sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -h && df -h /
+
       - uses: actions/checkout@v4
 
       # Fonts the web build serves beside the wasm (NanumGothic for the Korean interface).
@@ -36,6 +46,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: bandi-web
+          # Keep the compiled dependencies even when a later step fails, so a retry is faster.
+          cache-on-failure: true
 
       - name: Install Trunk
         run: |
@@ -47,6 +59,8 @@ jobs:
         working-directory: apps/vectorcraft-web
         env:
           CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          # Fewer parallel compiler jobs keeps peak memory inside RAM + swap.
+          CARGO_BUILD_JOBS: "2"
         run: trunk build --release
 
       - uses: actions/upload-pages-artifact@v3
