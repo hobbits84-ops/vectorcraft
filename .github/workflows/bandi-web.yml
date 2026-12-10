@@ -61,6 +61,10 @@ jobs:
           CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
           # Fewer parallel compiler jobs keeps peak memory inside RAM + swap.
           CARGO_BUILD_JOBS: "2"
+          # Link-time optimisation of the whole app is what runs the runner out of memory; the web
+          # build skips it (wasm-opt still shrinks the result). The upstream release profile is unchanged.
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: trunk build --release
 
       - uses: actions/upload-pages-artifact@v3
