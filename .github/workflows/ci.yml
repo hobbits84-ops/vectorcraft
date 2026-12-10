@@ -4,14 +4,10 @@ name: CI
 # suite's shared gate workflow in craft-common-actions. Every night the gate runs a cold build:
 # the safety net for the workspace crates it keeps between runs (`cache-workspace-crates`), and a
 # fresh start for that cache entry.
+#
+# Bandi fork: automatic runs are off (the build tooling reads this file, so it stays here).
+# Start it by hand from the Actions tab if needed.
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: "37 3 * * *"
-  # `labeled` so adding the `full-ci` label starts a run of all six shards.
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
