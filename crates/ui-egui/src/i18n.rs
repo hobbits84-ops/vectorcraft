@@ -321,14 +321,48 @@ pub fn colon(label: &str) -> String {
     format!("{label}{}", t(":"))
 }
 
+/// The upstream product name, which the Bandi fork shows as [`BRAND_NAME`].
+const UPSTREAM_NAME: &str = "VectorCraft";
+
+/// The name the Bandi fork shows for itself in English and in the languages whose catalogs do not
+/// name it (the Korean catalog says 반디일러스트레이터).
+pub const BRAND_NAME: &str = "Bandi Illustrator";
+
+/// The most distinct rebranded strings kept; past it a string is shown as it is.
+const MAX_BRANDED: usize = 8192;
+
+/// `s` with the product name shown as the Bandi fork's own. Text about the upstream project and
+/// its site (ArtCraft, getartcraft.com) keeps the upstream name, so those links stay truthful.
+fn brand(s: &str) -> &str {
+    if !s.contains(UPSTREAM_NAME) || s.contains("ArtCraft") || s.contains("getartcraft") {
+        return s;
+    }
+    static BRANDED: OnceLock<Mutex<std::collections::HashMap<String, &'static str>>> = OnceLock::new();
+    let mut map = BRANDED.get_or_init(Default::default).lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(shown) = map.get(s) {
+        return *shown;
+    }
+    if map.len() >= MAX_BRANDED {
+        return s;
+    }
+    let shown: &'static str = Box::leak(s.replace(UPSTREAM_NAME, BRAND_NAME).into_boxed_str());
+    map.insert(s.to_string(), shown);
+    shown
+}
+
+/// [`brand`] for text the caller owns.
+fn brand_owned(s: String) -> String {
+    if s.contains(UPSTREAM_NAME) && !s.contains("ArtCraft") && !s.contains("getartcraft") { s.replace(UPSTREAM_NAME, BRAND_NAME) } else { s }
+}
+
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    i18n().t(lang, s)
+    brand(i18n().t(lang, s))
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    i18n().tc(lang, context, s)
+    brand(i18n().tc(lang, context, s))
 }
 
 /// The translation of `s` in `lang`'s `context` rows alone, or `None` when it has no such row.
@@ -344,7 +378,7 @@ pub fn t_name<'a>(context: &str, name: &'a str) -> &'a str {
 
 /// A string keyed by its command id, falling back to the translation of the English `label`.
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    i18n().tid(lang, id, label)
+    brand(i18n().tid(lang, id, label))
 }
 
 /// [`tr_id`] in the current language.
@@ -388,7 +422,7 @@ pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
 /// A plural-aware message: `one`/`other` are the English forms (with `{n}` where the count goes).
 /// The count is written in plain digits.
 pub fn trn(lang: Lang, n: u64, one: &str, other: &str) -> String {
-    i18n().trn_plain(lang, n, one, other)
+    brand_owned(i18n().trn_plain(lang, n, one, other))
 }
 
 /// An entry of a list that mixes interface labels with names (user, file or system data) as
@@ -429,13 +463,13 @@ pub fn numbered_label(lang: Lang, s: &str) -> Cow<'_, str> {
 /// such as an effect's refusal ``[0] `id`: {why}``.
 pub fn message(lang: Lang, s: &str) -> String {
     // The hook sees only values that are not between quotes; a quoted value stays as written.
-    i18n().message_with(lang, s, &|m, key, value| match key {
+    brand_owned(i18n().message_with(lang, s, &|m, key, value| match key {
         "kinds" => left_out_kinds(lang, s, m.captures),
         "_1" | "_2" => liquify_skip_values(lang, s, m.captures).map(|(tool, kinds)| if key == "_1" { tool } else { kinds }),
         "ident" => Some(value.to_string()),
         "to" => Some(i18n().message_exact(lang, value).unwrap_or_else(|| value.to_string())),
         _ => None,
-    })
+    }))
 }
 
 /// The kinds the warning about an SVG's variables that aren't text were left out (the engine's

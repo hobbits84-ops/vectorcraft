@@ -1,3 +1,8 @@
+> **Bandi fork:** the app icon files here (`hicolor/*`, `vectorcraft-1024.png`, `vectorcraft-macos-512.png`,
+> `vectorcraft-small.svg`) are replaced by the Bandi (반디, firefly) mark, an original drawing made for this fork;
+> `hicolor/scalable/apps/ai.storyteller.vectorcraft.svg` is its source. The text below describes the upstream
+> VectorCraft icon, which this fork no longer ships in those files.
+
 # VectorCraft app icon
 
 **Creature:** a regal engraved dragon, VectorCraft's mascot.
